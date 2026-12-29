@@ -78,9 +78,10 @@ const OTHER_CATEGORY_OPTIONS: CharacterOtherCategory[] = [
   "コラボ",
   "その他",
 ];
-const YEAR_OPTIONS: number[] = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
+const YEAR_OPTIONS: number[] = [2027, 2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
 const DEFAULT_TIER_COLORS = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#a855f7"];
 function implementationYearFromNumber(n: number): number | null {
+  if (n >= 9632) return 2027;
   if (n >= 8927) return 2026;
   if (n >= 8196) return 2025;
   if (n >= 7477) return 2024;
