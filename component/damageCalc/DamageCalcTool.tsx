@@ -11,13 +11,13 @@ import {
   FRIEND_YUUGEKI_OPTIONS,
   GRADE_3_OPTIONS,
   GRADE_4_OPTIONS,
+  KILLER_GRADE_OPTIONS,
   MANUAL_STEPS_CALC,
   MANUAL_STEPS_VERIFY,
   PFIELD_OPTIONS,
   REDUCE_AB_OPTIONS,
   WBOOST_GRADE_OPTIONS,
   WBOOST_WALL_OPTIONS,
-  WEAK_KILLER_OPTIONS,
   getStageMagnitudeOptions,
   resolveStageMagnitude,
   type SelectOption,
@@ -28,6 +28,7 @@ import type { AttackMode, DamageCalcState, FruitGroupId, FruitSelection, SpotBon
 import FieldRow from "./FieldRow";
 import FruitPicker from "./FruitPicker";
 import CharacterPicker from "./CharacterPicker";
+import FriendComboPicker, { type FriendComboSelection } from "./FriendComboPicker";
 import type { DamageCalcCharacter } from "@/lib/damageCalc/characterTypes";
 import styles from "./DamageCalcTool.module.css";
 
@@ -35,6 +36,7 @@ type AttackEntry = {
   id: number;
   state: DamageCalcState;
   character: DamageCalcCharacter | null;
+  friendCombo: FriendComboSelection | null;
 };
 
 type AttackCollection = {
@@ -45,7 +47,7 @@ type AttackCollection = {
 
 function createAttackCollection(): AttackCollection {
   return {
-    entries: [{ id: 1, state: createDefaultDamageCalcState(), character: null }],
+    entries: [{ id: 1, state: createDefaultDamageCalcState(), character: null, friendCombo: null }],
     activeId: 1,
     nextId: 2,
   };
@@ -100,7 +102,8 @@ const ABILITY_STATE_FIELDS: FieldConfig[] = [
   { kind: "toggle", label: "友情コンボクリティカル (x3.0)", checkedField: "friendCritical", mode: "friend" },
   { kind: "toggle", label: "超パワー型（初撃x1.2）", checkedField: "superPower", mode: "direct" },
   { kind: "toggle", label: "睡眠（初撃x1.5）", checkedField: "sleep" },
-  { kind: "select", label: "弱点キラー倍率", checkedField: "weakKillerEnabled", valueField: "weakKillerRate", options: WEAK_KILLER_OPTIONS },
+  { kind: "select", label: "弱点キラー倍率", checkedField: "weakKillerEnabled", valueField: "weakKillerRate", options: KILLER_GRADE_OPTIONS },
+  { kind: "select", label: "弱点外キラー倍率", checkedField: "nonWeakKillerEnabled", valueField: "nonWeakKillerRate", options: KILLER_GRADE_OPTIONS },
   { kind: "input", label: "その他キラー倍率", checkedField: "killerEnabled", valueField: "killerRate" },
   { kind: "input", label: "SS倍率1", checkedField: "ss1Enabled", valueField: "ss1Rate", mode: "direct" },
   { kind: "input", label: "SS倍率2", checkedField: "ss2Enabled", valueField: "ss2Rate", mode: "direct" },
@@ -169,7 +172,7 @@ function SelectControl(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...rest} className={cn(styles.selectControl, className)} />;
 }
 
-export default function DamageCalcTool() {
+export default function DamageCalcTool({ r2BaseUrl }: { r2BaseUrl: string }) {
   const [attacks, setAttacks] = React.useState<AttackCollection>(createAttackCollection);
   const activeAttack = attacks.entries.find((attack) => attack.id === attacks.activeId)!;
   const activeAttackIndex = attacks.entries.indexOf(activeAttack);
@@ -196,10 +199,16 @@ export default function DamageCalcTool() {
       };
     });
   }, []);
-  const setSelectedCharacter = React.useCallback((character: DamageCalcCharacter | null) => {
+  const updateBaseAttack = React.useCallback((
+    baseAttack: string,
+    character: DamageCalcCharacter | null = null,
+    friendCombo: FriendComboSelection | null = null,
+  ) => {
     setAttacks((previous) => ({
       ...previous,
-      entries: previous.entries.map((attack) => attack.id === previous.activeId ? { ...attack, character } : attack),
+      entries: previous.entries.map((attack) => attack.id === previous.activeId
+        ? { ...attack, character, friendCombo, state: { ...attack.state, baseAttack } }
+        : attack),
     }));
   }, []);
   const addAttack = () => {
@@ -207,9 +216,9 @@ export default function DamageCalcTool() {
       const lastAttack = previous.entries[previous.entries.length - 1];
       return {
         entries: [...previous.entries, {
+          ...lastAttack,
           id: previous.nextId,
           state: { ...lastAttack.state, bossHps: [...lastAttack.state.bossHps], selectedFruits: { ...lastAttack.state.selectedFruits } },
-          character: lastAttack.character,
         }],
         activeId: previous.nextId,
         nextId: previous.nextId + 1,
@@ -236,6 +245,7 @@ export default function DamageCalcTool() {
   const [showBreakdown, setShowBreakdown] = React.useState(false);
   const [breakdownAttackId, setBreakdownAttackId] = React.useState(attacks.activeId);
   const [showCharacterPicker, setShowCharacterPicker] = React.useState(false);
+  const [showFriendComboPicker, setShowFriendComboPicker] = React.useState(false);
   const resultDialogRef = React.useRef<HTMLDialogElement | null>(null);
   const fruitDialogRef = React.useRef<HTMLDialogElement | null>(null);
   const fruitTriggerRef = React.useRef<HTMLButtonElement | null>(null);
@@ -315,10 +325,13 @@ export default function DamageCalcTool() {
   }, [setState]);
 
   const selectCharacter = React.useCallback((character: DamageCalcCharacter) => {
-    setSelectedCharacter(character);
-    updateStringField("baseAttack", String(character.attack));
+    updateBaseAttack(String(character.attack), character);
     setShowCharacterPicker(false);
-  }, [setSelectedCharacter, updateStringField]);
+  }, [updateBaseAttack]);
+
+  const selectFriendCombo = React.useCallback((selection: FriendComboSelection, power: number) => {
+    updateBaseAttack(String(power), null, selection);
+  }, [updateBaseAttack]);
 
   const updateAttackMode = React.useCallback((mode: AttackMode) => {
     setState((prev) => ({ ...prev, attackMode: mode }));
@@ -370,6 +383,7 @@ export default function DamageCalcTool() {
     setShowFruitDetails(false);
     setShowBreakdown(false);
     setShowCharacterPicker(false);
+    setShowFriendComboPicker(false);
   }, []);
 
   const renderField = React.useCallback(
@@ -699,10 +713,7 @@ export default function DamageCalcTool() {
                         <Input
                           className={styles.mainInputControl}
                           value={state.baseAttack}
-                          onChange={(event) => {
-                            updateStringField("baseAttack", event.target.value);
-                            setSelectedCharacter(null);
-                          }}
+                          onChange={(event) => updateBaseAttack(event.target.value)}
                         />
                         {state.attackMode === "direct" ? (
                           <>
@@ -717,7 +728,17 @@ export default function DamageCalcTool() {
                             </button>
                             {selectedCharacter ? <span className={styles.selectedCharacterName}>{selectedCharacter.name}</span> : null}
                           </>
-                        ) : null}
+                        ) : (
+                          <button
+                            type="button"
+                            className={cn(styles.toggleButton, styles.mainInputControl, styles.characterSelectButton)}
+                            onClick={() => setShowFriendComboPicker(true)}
+                            aria-haspopup="dialog"
+                            aria-expanded={showFriendComboPicker}
+                          >
+                            友情コンボを選択
+                          </button>
+                        )}
                       </div>
 
                       {state.attackMode === "direct" ? (
@@ -988,6 +1009,14 @@ export default function DamageCalcTool() {
         </dialog>
       ) : null}
       {showCharacterPicker ? <CharacterPicker onSelect={selectCharacter} onClose={() => setShowCharacterPicker(false)} /> : null}
+      {showFriendComboPicker ? (
+        <FriendComboPicker
+          r2BaseUrl={r2BaseUrl}
+          selection={activeAttack.friendCombo}
+          onSelect={selectFriendCombo}
+          onClose={() => setShowFriendComboPicker(false)}
+        />
+      ) : null}
       {activeTab === "calc" && (
         <>
           <div className={styles.resultFooter} data-theme={theme}>

@@ -7,5 +7,6 @@ export const metadata: Metadata = {
 };
 
 export default function DamageCalcPage() {
-  return <DamageCalcTool />;
+  const r2BaseUrl = (process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL ?? "").trim().replace(/\/+$/, "");
+  return <DamageCalcTool r2BaseUrl={r2BaseUrl} />;
 }

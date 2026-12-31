@@ -61,6 +61,8 @@ export type DamageCalcState = {
   sleep: boolean;
   weakKillerEnabled: boolean;
   weakKillerRate: string;
+  nonWeakKillerEnabled: boolean;
+  nonWeakKillerRate: string;
   killerEnabled: boolean;
   killerRate: string;
   buffEnabled: boolean;

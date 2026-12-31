@@ -18,7 +18,7 @@ export const GRADE_4_OPTIONS: SelectOption[] = [
   { label: "EL (x3.0)", value: "3.0" },
 ];
 
-export const WEAK_KILLER_OPTIONS: SelectOption[] = [
+export const KILLER_GRADE_OPTIONS: SelectOption[] = [
   { label: "S (×1.25)", value: "1.25" },
   { label: "無印 (×1.5)", value: "1.5" },
   { label: "M (×2.0)", value: "2.0" },

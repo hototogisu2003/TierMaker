@@ -208,23 +208,27 @@ export function computeDamage(state: DamageCalcState): DamageCalcResult {
   let finalDamage = 0;
   let effectiveMultiplier = totalMultiplier;
   if (isMultiMode) {
+    const nonWeakKillerRate = state.nonWeakKillerEnabled ? parseNumber(state.nonWeakKillerRate, 1.0) : 1.0;
+    const bodyTotalRate = bodyRate * nonWeakKillerRate;
+    const judgeTotalRate = weakPointRate * nonWeakKillerRate;
     const commonDamage = actualAttack * totalMultiplier;
-    const damageToBody = Math.floor(commonDamage * bodyRate);
+    const damageToBody = Math.floor(commonDamage * bodyTotalRate);
     const weakCount = parseNumber(state.weakHitCount, 0);
     const weakTotalRate = weakRate * weakPointRate * weakKillerRate * vsWeakRate;
     const weakUnitDamage = Math.floor(commonDamage * weakTotalRate);
     const weakTotalDamage = weakUnitDamage * weakCount;
     const judgeCount = parseNumber(state.weakJudgeCount, 0);
-    const judgeUnitDamage = Math.floor(commonDamage * weakPointRate);
+    const judgeUnitDamage = Math.floor(commonDamage * judgeTotalRate);
     const judgeTotalDamage = judgeUnitDamage * judgeCount;
 
     effectiveMultiplier = totalMultiplier * (
-      bodyRate + weakTotalRate * weakCount + weakPointRate * judgeCount
+      bodyTotalRate + weakTotalRate * weakCount + judgeTotalRate * judgeCount
     );
 
     finalDamage = damageToBody + weakTotalDamage + judgeTotalDamage;
+    const nonWeakKillerLabel = nonWeakKillerRate === 1 ? "" : `、弱点外キラー x${nonWeakKillerRate}`;
     breakdown.push({ name: "--- 複数判定内訳 ---", val: "" });
-    breakdown.push({ name: `本体 (x${bodyRate})`, val: formatNumber(damageToBody) });
+    breakdown.push({ name: `本体 (x${bodyRate}${nonWeakKillerLabel})`, val: formatNumber(damageToBody) });
     if (weakCount > 0) {
       breakdown.push({
         name: `弱点 (x${Math.round(weakTotalRate * 100) / 100})`,
@@ -233,7 +237,7 @@ export function computeDamage(state: DamageCalcState): DamageCalcResult {
     }
     if (judgeCount > 0) {
       breakdown.push({
-        name: `弱点判定 (x${weakPointRate})`,
+        name: `弱点判定 (x${weakPointRate}${nonWeakKillerLabel})`,
         val: `${formatNumber(judgeUnitDamage)} × ${judgeCount}hit`,
       });
     }

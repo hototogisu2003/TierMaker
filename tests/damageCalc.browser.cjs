@@ -75,8 +75,8 @@ async function main() {
   const total = number => waitFor(`document.querySelector('[aria-controls="damage-calc-breakdown"]').textContent.includes(${JSON.stringify(number.toLocaleString('ja-JP'))})`);
   await send('Page.enable');
   await send('Page.navigate', { url: `${base}/damage-calc` });
-  await waitFor('document.querySelectorAll("input.uiInput").length > 1');
-  await delay(500);
+  await waitFor('document.readyState === "complete" && document.querySelectorAll("input.uiInput").length > 1');
+  await delay(1000);
   await input(0, '100');
   await total(100);
   await clickText('+ 追加');
@@ -193,7 +193,80 @@ async function main() {
   await click('[aria-label="攻撃1"]');
   await clickText('ワンパン判定');
   await waitFor('document.querySelector("section[aria-label=必要加撃量] strong").textContent === "500"');
-  console.log('PASS: add/copy/switch/delete, independent input and fruit selection, totals and breakdown, combined one-shot judgment, boss HP totals/reduction/toggle, common required bonus, mobile layout and reset');
+  // A friend combo fills the active attack using the selected level and battle type.
+  await clickText('計算モード');
+  await click('[aria-label="入力をリセット"]');
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("button")).some(el => el.textContent === "友情コンボを選択")'), false);
+  await clickText('友情コンボ');
+  const openComboPicker = async () => {
+    await clickText('友情コンボを選択');
+    await waitFor('document.querySelector("#friend-combo-picker")?.open');
+  };
+  const chooseComboOption = async name => {
+    await evaluate(`Array.from(document.querySelectorAll("#friend-combo-picker label")).find(el => el.textContent === ${JSON.stringify(name)}).querySelector("input").click()`);
+  };
+  const checkSelectedCombo = async (name, power) => {
+    assert.equal(await evaluate('document.querySelector("#friend-combo-picker")?.open'), true);
+    assert.equal(await evaluate('document.querySelector(\'#friend-combo-picker button[aria-pressed="true"] strong\')?.textContent'), name);
+    assert.equal(await evaluate('document.querySelector("input.uiInput").value'), String(power));
+    await total(power);
+  };
+  await openComboPicker();
+  assert.equal(await evaluate('document.querySelectorAll("#friend-combo-picker button:has(strong)").length'), 5);
+  const r2Base = process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "");
+  if (r2Base) {
+    assert.deepEqual(
+      await evaluate('Array.from(document.querySelectorAll("#friend-combo-picker img"), el => el.src)'),
+      [1, 2, 3, 4, 5].map(number => `${r2Base}/combo_${number}.jpg`),
+    );
+  }
+  assert.equal(await evaluate('document.querySelector("#friend-combo-picker").getBoundingClientRect().height === innerHeight'), true);
+  assert.equal(await evaluate('document.querySelector("#friend-combo-picker").getBoundingClientRect().width === innerWidth'), true);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#friend-combo-picker input:checked"), el => el.parentElement.textContent)'), ['Lv120', 'バランス/スピード型']);
+  await click('#friend-combo-picker button:has(strong):nth-child(1)');
+  await checkSelectedCombo('アブソーブスパーク', 787500);
+  await chooseComboOption('砲撃型');
+  await checkSelectedCombo('アブソーブスパーク', 1102500);
+  await chooseComboOption('パワー型');
+  await checkSelectedCombo('アブソーブスパーク', 562500);
+  await chooseComboOption('Lv99');
+  await checkSelectedCombo('アブソーブスパーク', 512500);
+  await chooseComboOption('Lv120');
+  await click('#friend-combo-picker button:has(strong):nth-child(2)');
+  await checkSelectedCombo('ハイエナジーサークル', 160714);
+  await click('[aria-label="友情コンボ選択を閉じる"]');
+  await waitFor('!document.querySelector("#friend-combo-picker")');
+  assert.equal(await evaluate('document.querySelector("input.uiInput").value'), '160714');
+  await openComboPicker();
+  await checkSelectedCombo('ハイエナジーサークル', 160714);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#friend-combo-picker input:checked"), el => el.parentElement.textContent)'), ['Lv120', 'パワー型']);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await waitFor('!document.querySelector("#friend-combo-picker")');
+  assert.equal(await evaluate('document.querySelector("input.uiInput").value'), '160714');
+
+  await click('[aria-label="入力をリセット"]');
+  await input(0, '100');
+  const toggleLabeledCheckbox = async label => {
+    await evaluate(`Array.from(document.querySelectorAll("label")).find(el => el.textContent === ${JSON.stringify(label)}).querySelector("input").click()`);
+  };
+  await toggleLabeledCheckbox('弱点外キラー倍率');
+  const killerSelect = 'Array.from(document.querySelectorAll("label")).find(el => el.textContent === "弱点外キラー倍率").parentElement.querySelector("select")';
+  assert.deepEqual(
+    await evaluate(`Array.from((${killerSelect}).options, option => option.textContent.split(" ")[0])`),
+    ['S', '無印', 'M', 'L', 'EL'],
+  );
+  await evaluate(`(() => {
+    const select = ${killerSelect};
+    select.value = "2.0";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await total(100);
+  await toggleLabeledCheckbox('複数判定');
+  await total(900);
+  await toggleLabeledCheckbox('弱点外キラー倍率');
+  await total(600);
+  console.log('PASS: attack and fruit inputs, totals and breakdown, one-shot judgment, mobile layout, reset, friend combo presets, and non-weak killer');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {

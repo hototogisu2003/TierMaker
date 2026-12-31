@@ -109,6 +109,30 @@ test('multi-hit rounding and fixed friendship damage are included', () => {
   assert.ok(total(bonus - 1) < 1000);
 });
 
+test('non-weak killer boosts only body and weak-point checks in multi-hit mode', () => {
+  const state = attackState(101, 1, {
+    multiMode: true, weakHitCount: '1', weakJudgeCount: '2',
+    bodyRate: '1.5', weakPointRate: '0.5', weakRate: '3',
+    weakKillerEnabled: true, weakKillerRate: '2',
+    nonWeakKillerEnabled: true, nonWeakKillerRate: '2',
+  });
+  for (const attackMode of ['direct', 'friend']) {
+    for (const [rate, damage] of [
+      ['1.25', 618], ['1.5', 680], ['2', 808], ['2.5', 933], ['3', 1059],
+    ]) {
+      assert.equal(computeDamage({ ...state, attackMode, nonWeakKillerRate: rate }).finalDamage, damage);
+    }
+  }
+  const result = computeDamage(state);
+  assert.equal(result.effectiveMultiplier, 8);
+  assert.equal(result.breakdown.find(item => item.name.startsWith('弱点 (')).val, '303 × 1hit');
+  assert.equal(result.breakdown.find(item => item.name.startsWith('本体 (')).val, '303');
+  assert.equal(result.breakdown.find(item => item.name.startsWith('弱点判定 (')).val, '101 × 2hit');
+  assert.equal(computeDamage({ ...state, nonWeakKillerEnabled: false }).finalDamage, 554);
+  assert.equal(computeDamage({ ...state, multiMode: false }).finalDamage, 202);
+  assert.equal(calculateRequiredAttackBonus([state], 816), 1);
+});
+
 test('invalid HP, missing base attack, and friendship-only inputs return no bonus', () => {
   assert.equal(calculateRequiredAttackBonus([attackState(1000, 2)], null), null);
   assert.equal(calculateRequiredAttackBonus([attackState(1000, 2)], 0), null);

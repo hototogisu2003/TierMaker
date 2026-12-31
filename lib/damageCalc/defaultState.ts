@@ -40,6 +40,8 @@ export function createDefaultDamageCalcState(): DamageCalcState {
     sleep: false,
     weakKillerEnabled: false,
     weakKillerRate: "1.25",
+    nonWeakKillerEnabled: false,
+    nonWeakKillerRate: "1.25",
     killerEnabled: false,
     killerRate: "",
     buffEnabled: false,
